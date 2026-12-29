@@ -1,3 +1,51 @@
+# HiDroid
+
+Run iDroid on HarmonyOS. A fork of [tiann/iDroid](https://github.com/tiann/iDroid)
+that adds support for hosts where PAC keys cannot be disabled — specifically
+HarmonyOS 7 phones running Android apps through the Zhuoyitong （卓易通） container.
+
+## Why
+
+iDroid runs arm64e iOS code with address PAC keys switched off, so signed
+pointers behave as plain pointers. That needs the Linux
+`PR_PAC_SET_ENABLED_KEYS` prctl. The HarmonyOS Android-compatibility layer
+does not implement it (`EINVAL`), PAC keys stay on with faulting (FPAC-style)
+behaviour, and iDroid's device check fails with "no kernel with the required
+PAC functionality" — even though everything else it needs (seccomp
+instruction-pointer trapping, memfd + shared futex, fixed-address mmap,
+many child processes) works in the container. Verified on a HUAWEI Mate X7
+(DEL-AL20, HarmonyOS 7.0.0.130 SP6, Kirin 9030 Pro) with a probe app.
+
+## What this fork changes
+
+A runtime-detected "locked-PAC" compatibility mode, enabled only when the
+prctl is unavailable and PAC keys are actually on; normal Android hosts are
+unaffected:
+
+- Device check and ikernel no longer hard-fail on the missing prctl.
+- Guest code sections are proactively rewritten from PAC forms
+  (PACIA/AUTIA/BRAA/RETAA/LDRAA/XPACI…) to plain forms at image load,
+  with SIGILL trap-driven rewriting as a fallback for JIT/unregistered code.
+- fwprep is forced to NoPauth + SoftPacga so the dyld shared cache matches.
+- FEAT_PAuth is no longer advertised to the guest via commpage/sysctl.
+
+## Status
+
+Work in progress. Not yet confirmed to boot iOS on HarmonyOS; test builds are
+private. GPU acceleration is not expected on Maleoon GPUs (not in upstream's
+supported list), so CPU rendering is the realistic first milestone.
+
+## Upstream
+
+All core work is upstream iDroid by tiann and contributors. Substantive,
+generally-useful changes from this fork are intended to be submitted back
+upstream as issues/PRs. This fork is not affiliated with or endorsed by the
+iDroid project; see TRADEMARKS.md. iOS is a trademark of Apple Inc.
+
+---
+
+<!-- Upstream iDroid README follows. -->
+
 <p align="center">
   <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
 </p>
